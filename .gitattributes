@@ -1,0 +1,10 @@
+# Windows 的批处理文件必须是 CRLF 换行，否则双击会闪退
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# 其余文件统一用 LF
+*.py    text eol=lf
+*.md    text eol=lf
+*.html  text eol=lf
+*.json  text eol=lf
+.gitignore text eol=lf

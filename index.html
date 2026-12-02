@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>日记切片</title>
+<style>
+  :root{
+    --bg:#f7f4ef; --card:#fffdfa; --line:#e8e1d6;
+    --ink:#3b332c; --muted:#8c8177;
+    --accent:#b4653f; --accent-soft:#f3e4db;
+    --green:#5d7a63;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font:15px/1.7 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+  }
+  header{padding:38px 20px 14px; text-align:center}
+  header h1{margin:0; font-size:26px; letter-spacing:6px; font-weight:600}
+  header p{margin:8px 0 0; color:var(--muted); font-size:13px; letter-spacing:1px}
+  main{max-width:720px; margin:0 auto; padding:0 20px 80px}
+  .card{
+    background:var(--card); border:1px solid var(--line); border-radius:14px;
+    padding:18px; box-shadow:0 1px 2px rgba(90,70,50,.04);
+  }
+  textarea, input{
+    width:100%; border:1px solid var(--line); background:#fff; color:var(--ink);
+    border-radius:10px; padding:11px 13px; font:inherit; resize:vertical; outline:none;
+  }
+  textarea:focus, input:focus{border-color:var(--accent)}
+  textarea + textarea{margin-top:10px}
+  .row{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:14px; flex-wrap:wrap}
+  .score{display:flex; gap:6px}
+  .score button{
+    width:40px; height:40px; border-radius:50%; border:1px solid transparent;
+    background:#f1ebe2; font-size:20px; cursor:pointer; transition:.15s; line-height:1;
+  }
+  .score button:hover{transform:translateY(-1px)}
+  .score button.on{background:var(--accent-soft); border-color:var(--accent); transform:scale(1.06)}
+  button{font:inherit; cursor:pointer; transition:.15s}
+  .ghost{background:#fff; border:1px solid var(--line); color:var(--ink); border-radius:9px; padding:8px 14px}
+  .ghost:hover{border-color:var(--accent); color:var(--accent)}
+  .ghost:disabled{opacity:.5; cursor:default}
+  .primary{background:var(--accent); border:1px solid var(--accent); color:#fff; border-radius:9px; padding:9px 26px}
+  .primary:hover{filter:brightness(1.06)}
+  .chips{display:flex; flex-wrap:wrap; gap:7px; margin-top:12px}
+  .chip{
+    border:1px solid var(--line); background:#fff; color:var(--ink);
+    border-radius:999px; padding:4px 13px; font-size:13px; user-select:none;
+  }
+  .chip.on{background:var(--accent-soft); border-color:var(--accent); color:#8a4626}
+  .chip .x{opacity:.45; margin-left:5px}
+  .chip.pool{background:#f6f2ea}
+  .tip{color:var(--muted); font-size:12px; margin-top:10px; min-height:18px}
+  .tip.err{color:#b3402f}
+  details.poolbox{margin-top:14px; border-top:1px dashed var(--line); padding-top:12px}
+  details.poolbox summary{cursor:pointer; color:var(--muted); font-size:13px; outline:none}
+  .divider{margin:34px 0 18px; text-align:center; color:var(--muted); font-size:12px; letter-spacing:3px}
+  .list{display:flex; flex-direction:column; gap:14px}
+  .slice{
+    background:var(--card); border:1px solid var(--line); border-radius:14px;
+    padding:16px 18px; position:relative;
+  }
+  .slice .meta{display:flex; justify-content:space-between; align-items:center; color:var(--muted); font-size:12px}
+  .slice .meta .emo{font-size:18px}
+  .slice .t{margin:9px 0 0; font-size:16px; line-height:1.65; white-space:pre-wrap}
+  .slice .f{margin:7px 0 0; color:#6c6157; font-size:14px; white-space:pre-wrap}
+  .slice .tags{display:flex; flex-wrap:wrap; gap:6px; margin-top:11px}
+  .tag{
+    font-size:12px; padding:3px 10px; border-radius:999px;
+    background:#eef2ec; color:var(--green); border:1px solid #dde5db;
+  }
+  .ops{display:flex; gap:14px; margin-top:13px; padding-top:11px; border-top:1px solid #f1ece4}
+  .ops button{background:none; border:none; color:var(--muted); font-size:13px; padding:0}
+  .ops button:hover{color:var(--accent)}
+  .ins{margin-top:13px; background:#faf6f0; border:1px solid #efe7db; border-radius:10px; padding:13px 15px; font-size:14px}
+  .ins .line{margin:0 0 7px; display:flex; gap:8px}
+  .ins .line:last-child{margin-bottom:0}
+  .ins .k{color:var(--accent); flex:0 0 auto; font-size:13px}
+  .ins .v{flex:1}
+  .ins .miss{display:inline-flex; gap:5px; flex-wrap:wrap}
+  .empty{text-align:center; color:var(--muted); font-size:14px; padding:34px 0}
+  .hidden{display:none !important}
+  .loading{opacity:.55}
+</style>
+</head>
+<body>
+<header>
+  <h1>日记切片</h1>
+  <p>把一件事，切成它带给你的感受</p>
+</header>
+
+<main>
+  <section class="card">
+    <textarea id="text" rows="3" placeholder="今天发生了什么？（一件事就好）"></textarea>
+    <textarea id="feeling" rows="2" placeholder="它带给你什么感受？（可以不写）"></textarea>
+
+    <div class="row">
+      <div class="score" id="score"></div>
+      <button class="ghost" id="btnSuggest">AI 猜标签</button>
+    </div>
+
+    <div class="chips" id="picked"></div>
+
+    <div class="row" style="margin-top:12px">
+      <input id="newTag" placeholder="想到更好的词？自己加一个，按回车">
+    </div>
+
+    <details class="poolbox">
+      <summary>我的标签库</summary>
+      <div class="chips" id="pool"></div>
+    </details>
+
+    <div class="row" style="margin-top:16px">
+      <span class="tip" id="tip"></span>
+      <span>
+        <button class="ghost hidden" id="btnCancel">取消编辑</button>
+        <button class="primary" id="btnSave">保存</button>
+      </span>
+    </div>
+  </section>
+
+  <div class="divider">我 的 切 片</div>
+  <section class="list" id="list"></section>
+</main>
+
+<script>
+const EMOJI = ["😞","😐","🙂","😊","🤩"];
+const state = { score: 3, picked: new Map(), editingId: null, busy: false };
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s == null ? "" : s)
+  .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+  .replace(/"/g,"&quot;");
+
+async function api(path, method, body) {
+  const res = await fetch(path, {
+    method: method || "GET",
+    headers: body ? { "Content-Type": "application/json" } : {},
+    body: body ? JSON.stringify(body) : undefined
+  });
+  let data = {};
+  try { data = await res.json(); } catch (e) {}
+  if (!res.ok) throw new Error(data.error || ("请求失败 " + res.status));
+  return data;
+}
+
+function tip(msg, isErr) {
+  const el = $("#tip");
+  el.textContent = msg || "";
+  el.className = "tip" + (isErr ? " err" : "");
+}
+
+/* ---------- 评分 ---------- */
+function renderScore() {
+  $("#score").innerHTML = EMOJI.map((e, i) =>
+    `<button data-s="${i+1}" class="${state.score === i+1 ? "on" : ""}" title="${i+1} 分">${e}</button>`
+  ).join("");
+}
+$("#score").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button");
+  if (!b) return;
+  state.score = Number(b.dataset.s);
+  renderScore();
+});
+
+/* ---------- 已选标签 ---------- */
+function renderPicked() {
+  const box = $("#picked");
+  if (!state.picked.size) { box.innerHTML = ""; return; }
+  box.innerHTML = [...state.picked.keys()].map((n) =>
+    `<span class="chip on" data-name="${esc(n)}">${esc(n)}<span class="x">×</span></span>`
+  ).join("");
+}
+$("#picked").addEventListener("click", (ev) => {
+  const chip = ev.target.closest(".chip");
+  if (!chip) return;
+  state.picked.delete(chip.dataset.name);
+  renderPicked();
+});
+
+/* ---------- 标签库 ---------- */
+async function loadPool() {
+  try {
+    const d = await api("/api/tags");
+    $("#pool").innerHTML = d.tags.length
+      ? d.tags.map((t) => {
+          const hint = t.uses ? `${t.uses} 次 · 平均 ${t.avg_score} 分` : "还没用过";
+          return `<span class="chip pool ${state.picked.has(t.name) ? "on" : ""}"
+                    data-name="${esc(t.name)}" data-cats="${esc(t.categories)}"
+                    title="${esc(hint)}">${esc(t.name)}</span>`;
+        }).join("")
+      : `<span class="tip">标签库还是空的，写第一条的时候就会长出来。</span>`;
+  } catch (e) { /* 标签库失败不影响写日记 */ }
+}
+$("#pool").addEventListener("click", (ev) => {
+  const chip = ev.target.closest(".chip");
+  if (!chip) return;
+  const name = chip.dataset.name;
+  if (state.picked.has(name)) state.picked.delete(name);
+  else state.picked.set(name, chip.dataset.cats || "");
+  renderPicked();
+  chip.classList.toggle("on");
+});
+
+/* ---------- 自己加标签 ---------- */
+$("#newTag").addEventListener("keydown", (ev) => {
+  if (ev.key !== "Enter") return;
+  ev.preventDefault();
+  const name = ev.target.value.trim();
+  if (!name) return;
+  if (!state.picked.has(name)) state.picked.set(name, "");
+  ev.target.value = "";
+  renderPicked();
+  tip("已加上「" + name + "」");
+});
+
+/* ---------- AI 猜标签 ---------- */
+$("#btnSuggest").addEventListener("click", async () => {
+  const text = $("#text").value.trim();
+  if (!text) { tip("先写写发生了什么，再让 AI 猜", true); return; }
+  const btn = $("#btnSuggest");
+  btn.disabled = true; btn.textContent = "想一想…"; tip("正在读你写的这段话…");
+  try {
+    const d = await api("/api/ai/suggest", "POST", {
+      text, feeling: $("#feeling").value, score: state.score
+    });
+    d.tags.forEach((t) => { if (!state.picked.has(t.name)) state.picked.set(t.name, t.categories || ""); });
+    renderPicked();
+    tip((d.note ? d.note + " " : "") + "点一下标签可以取消掉不贴切的。");
+  } catch (e) {
+    tip(e.message, true);
+  } finally {
+    btn.disabled = false; btn.textContent = "AI 猜标签";
+  }
+});
+
+/* ---------- 保存 / 编辑 / 取消 ---------- */
+function resetForm() {
+  state.editingId = null;
+  state.picked.clear();
+  state.score = 3;
+  $("#text").value = "";
+  $("#feeling").value = "";
+  $("#newTag").value = "";
+  $("#btnCancel").classList.add("hidden");
+  $("#btnSave").textContent = "保存";
+  renderScore(); renderPicked();
+}
+
+$("#btnSave").addEventListener("click", async () => {
+  if (state.busy) return;
+  const payload = {
+    text: $("#text").value.trim(),
+    feeling: $("#feeling").value.trim(),
+    score: state.score,
+    tags: [...state.picked.entries()].map(([name, categories]) => ({ name, categories }))
+  };
+  if (!payload.text) { tip("「今天发生了什么」总得写一句", true); return; }
+  state.busy = true;
+  $("#btnSave").textContent = "保存中…";
+  try {
+    if (state.editingId) await api("/api/entries/" + state.editingId, "PUT", payload);
+    else await api("/api/entries", "POST", payload);
+    resetForm();
+    tip("存好了。");
+    await Promise.all([loadEntries(), loadPool()]);
+  } catch (e) {
+    tip(e.message, true);
+  } finally {
+    state.busy = false;
+    $("#btnSave").textContent = state.editingId ? "保存修改" : "保存";
+  }
+});
+
+$("#btnCancel").addEventListener("click", () => { resetForm(); tip("已取消编辑。"); });
+
+/* ---------- 列表 ---------- */
+async function loadEntries() {
+  const box = $("#list");
+  try {
+    const d = await api("/api/entries");
+    if (!d.entries.length) {
+      box.innerHTML = `<div class="empty">还没有切片。写下第一件事吧。</div>`;
+      return;
+    }
+    box.innerHTML = d.entries.map(card).join("");
+  } catch (e) {
+    box.innerHTML = `<div class="empty">读取失败：${esc(e.message)}</div>`;
+  }
+}
+
+function card(e) {
+  const tags = e.tags.length
+    ? e.tags.map((t) => `<span class="tag">${esc(t.name)}</span>`).join("")
+    : "";
+  return `
+  <article class="slice" data-id="${e.id}">
+    <div class="meta">
+      <span>${esc(e.created_at)}</span>
+      <span class="emo" title="${e.score} 分">${EMOJI[e.score - 1] || ""}</span>
+    </div>
+    <p class="t">${esc(e.text)}</p>
+    ${e.feeling ? `<p class="f">${esc(e.feeling)}</p>` : ""}
+    ${tags ? `<div class="tags">${tags}</div>` : ""}
+    <div class="ops">
+      <button data-act="insight">解读</button>
+      <button data-act="edit">编辑</button>
+      <button data-act="del">删除</button>
+    </div>
+    <div class="ins hidden"></div>
+  </article>`;
+}
+
+$("#list").addEventListener("click", async (ev) => {
+  const btn = ev.target.closest("button[data-act]");
+  if (!btn) return;
+  const article = btn.closest(".slice");
+  const id = Number(article.dataset.id);
+  const act = btn.dataset.act;
+
+  if (act === "edit") {
+    const d = await api("/api/entries");
+    const e = d.entries.find((x) => x.id === id);
+    if (!e) return;
+    state.editingId = id;
+    state.score = e.score;
+    state.picked = new Map(e.tags.map((t) => [t.name, t.categories]));
+    $("#text").value = e.text;
+    $("#feeling").value = e.feeling;
+    $("#btnCancel").classList.remove("hidden");
+    $("#btnSave").textContent = "保存修改";
+    renderScore(); renderPicked();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    tip("正在编辑这条，改完点「保存修改」。");
+    return;
+  }
+
+  if (act === "del") {
+    if (!confirm("删掉这条切片？（不会真的从数据库里抹掉，只是藏起来）")) return;
+    try {
+      await api("/api/entries/" + id, "DELETE");
+      await Promise.all([loadEntries(), loadPool()]);
+      tip("已删除。");
+    } catch (e) { tip(e.message, true); }
+    return;
+  }
+
+  if (act === "insight") {
+    const box = article.querySelector(".ins");
+    if (!box.classList.contains("hidden")) { box.classList.add("hidden"); return; }
+    box.classList.remove("hidden");
+    box.innerHTML = `<p class="line"><span class="k">想想</span><span class="v">正在翻你以前写的东西…</span></p>`;
+    btn.disabled = true;
+    try {
+      const d = await api("/api/ai/insight", "POST", { entry_id: id });
+      let html = "";
+      if (d.similar) {
+        html += `<p class="line"><span class="k">有点像</span><span class="v">${esc(d.similar.text)}
+          <span style="color:#8c8177">（${esc(d.similar.created_at)}）</span>
+          ${d.similar.reason ? `<br><span style="color:#8c8177">${esc(d.similar.reason)}</span>` : ""}</span></p>`;
+      }
+      if (d.missing && d.missing.length) {
+        html += `<p class="line"><span class="k">你缺的</span><span class="v miss">${
+          d.missing.map((m) => `<span class="tag">${esc(m)}</span>`).join("")}</span></p>`;
+      }
+      html += `<p class="line"><span class="k">试试</span><span class="v">${esc(d.suggestion)}</span></p>`;
+      box.innerHTML = html;
+    } catch (e) {
+      box.innerHTML = `<p class="line"><span class="k">唉</span><span class="v">${esc(e.message)}</span></p>`;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+});
+
+/* ---------- 启动 ---------- */
+renderScore();
+loadEntries();
+loadPool();
+</script>
+</body>
+</html>

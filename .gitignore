@@ -1,0 +1,23 @@
+# 你的私人配置：里面是明文 API Key，绝对不能提交
+.env
+
+# 你的日记数据（也不该公开）
+data.db
+*.db
+*.db-journal
+
+# 临时文件和缓存
+.tmp/
+__pycache__/
+*.pyc
+
+# 系统生成的文件
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 临时测试产物
+_clonetest/
+_clone.zip
+_run.txt
+_err.txt
